@@ -396,6 +396,40 @@ describe('ChannelGrouper two-level grouping', () => {
         { prefix: 'other', groupType: LastChild, subPrefix: 'a', subGroupType: LastChild },
       ],
     },
+    {
+      name: 'should not group across sidebar sections',
+      channels: [
+        { index: 0, name: 'a-1', channelItemType: 'channel', sectionKey: 's1' },
+        { index: 1, name: 'a-2', channelItemType: 'channel', sectionKey: 's2' },
+      ],
+      expected: [
+        { prefix: 'a', groupType: Alone, subPrefix: null, subGroupType: Alone },
+        { prefix: 'a', groupType: Alone, subPrefix: null, subGroupType: Alone },
+      ],
+    },
+    {
+      name: 'should group a lone second-level group per section even when other sections share the prefix',
+      channels: [
+        { index: 0, name: 'topic-database', channelItemType: 'channel', sectionKey: 'infra' },
+        { index: 1, name: 'topic-storage', channelItemType: 'channel', sectionKey: 'infra' },
+        { index: 2, name: 'topic-os-apple', channelItemType: 'channel', sectionKey: 'os' },
+        { index: 3, name: 'topic-os-google', channelItemType: 'channel', sectionKey: 'os' },
+        { index: 4, name: 'topic-os-linux', channelItemType: 'channel', sectionKey: 'os' },
+        { index: 5, name: 'topic-os-windows', channelItemType: 'channel', sectionKey: 'os' },
+        { index: 6, name: 'topic-kintone', channelItemType: 'channel', sectionKey: 'mgmt' },
+        { index: 7, name: 'topic-salesforce', channelItemType: 'channel', sectionKey: 'mgmt' },
+      ],
+      expected: [
+        { prefix: 'topic', groupType: Parent, subPrefix: null, subGroupType: Alone },
+        { prefix: 'topic', groupType: LastChild, subPrefix: null, subGroupType: Alone },
+        { prefix: 'topic', groupType: Parent, subPrefix: 'os', subGroupType: Parent },
+        { prefix: 'topic', groupType: Child, subPrefix: 'os', subGroupType: Child },
+        { prefix: 'topic', groupType: Child, subPrefix: 'os', subGroupType: Child },
+        { prefix: 'topic', groupType: LastChild, subPrefix: 'os', subGroupType: LastChild },
+        { prefix: 'topic', groupType: Parent, subPrefix: null, subGroupType: Alone },
+        { prefix: 'topic', groupType: LastChild, subPrefix: null, subGroupType: Alone },
+      ],
+    },
   ];
 
   testCases.forEach(({ name, channels, expected }) => {

@@ -53,6 +53,12 @@ function secondLevelKey(parsed: ParsedChannelName): string | null {
   return `${parsed.prefix}\u0000${parsed.secondSegment}`;
 }
 
+// Grouping never crosses a sidebar section boundary: neighbours in a
+// different section are treated as absent.
+function sameSection(a: ChannelItemContext | undefined, b: ChannelItemContext | undefined): boolean {
+  return (a?.sectionKey ?? null) === (b?.sectionKey ?? null);
+}
+
 function groupTypeFor(current: string | null, prev: string | null, next: string | null): ChannelItemContextGroupType {
   if (current === null || (current !== prev && current !== next)) {
     return ChannelItemContextGroupType.Alone;
@@ -129,7 +135,8 @@ export default class ChannelGrouper {
     // 'proj-a-xxx'), rename it like 'proj-a-/' so it becomes the parent of
     // the second-level group.
     channelItemContexts.forEach((context, index) => {
-      const nextName = channelItemContexts[index + 1]?.name ?? null;
+      const nextContext = channelItemContexts[index + 1];
+      const nextName = sameSection(context, nextContext) ? (nextContext?.name ?? null) : null;
       if (nextName === null) {
         return;
       }
@@ -164,8 +171,8 @@ export default class ChannelGrouper {
     // First-level grouping
     const firstLevelGrouped = channelItemContexts.map((context, index) => {
       const currentPrefix = prefixeMap.get(index) ?? null;
-      const prevPrefix = prefixeMap.get(index - 1) ?? null;
-      const nextPrefix = prefixeMap.get(index + 1) ?? null;
+      const prevPrefix = sameSection(context, channelItemContexts[index - 1]) ? (prefixeMap.get(index - 1) ?? null) : null;
+      const nextPrefix = sameSection(context, channelItemContexts[index + 1]) ? (prefixeMap.get(index + 1) ?? null) : null;
 
       // If channelItemType is 'im' or 'mpim', skip grouping
       if (context.channelItemType === 'im' || context.channelItemType === 'mpim') {
@@ -208,8 +215,12 @@ export default class ChannelGrouper {
       }
 
       const currentSecondLevelKey = secondLevelKeyMap.get(index) ?? null;
-      const prevSecondLevelKey = secondLevelKeyMap.get(index - 1) ?? null;
-      const nextSecondLevelKey = secondLevelKeyMap.get(index + 1) ?? null;
+      const prevSecondLevelKey = sameSection(context, channelItemContexts[index - 1])
+        ? (secondLevelKeyMap.get(index - 1) ?? null)
+        : null;
+      const nextSecondLevelKey = sameSection(context, channelItemContexts[index + 1])
+        ? (secondLevelKeyMap.get(index + 1) ?? null)
+        : null;
 
       const subGroupType = groupTypeFor(currentSecondLevelKey, prevSecondLevelKey, nextSecondLevelKey);
       const subPrefix =

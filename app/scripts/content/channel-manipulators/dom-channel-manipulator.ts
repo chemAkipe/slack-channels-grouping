@@ -8,6 +8,7 @@ import {
   SELECTOR_CHANNEL_ITEM_CONTENTS_CONTAINER,
   SELECTOR_CHANNEL_ITEM_NAME_SELECTOR,
   SELECTOR_CHANNEL_LIST_ITEMS,
+  SELECTOR_CHANNEL_SECTION,
 } from '../dom-constants';
 import {
   type ChannelItemContext,
@@ -20,8 +21,19 @@ import {
 export class DomChannelManipulator implements ChannelManipulator {
   public getChannelItemContexts(): ChannelItemContext[] {
     const $channelItems = $(SELECTOR_CHANNEL_LIST_ITEMS);
+    const sectionIds = new Map<Element, string>();
 
     const channelItemContexts = Array.from($channelItems).map((channelItemElement, index): ChannelItemContext => {
+      // Identify the sidebar section this item belongs to, so grouping can
+      // stop at section boundaries.
+      const sectionElement = channelItemElement.closest(SELECTOR_CHANNEL_SECTION);
+      let sectionKey: string | null = null;
+      if (sectionElement !== null) {
+        if (!sectionIds.has(sectionElement)) {
+          sectionIds.set(sectionElement, `section-${sectionIds.size}`);
+        }
+        sectionKey = sectionIds.get(sectionElement) ?? null;
+      }
       const $channelName = $(channelItemElement).find(SELECTOR_CHANNEL_ITEM_NAME_SELECTOR);
       const $channelContentsContainer = $(channelItemElement).find(SELECTOR_CHANNEL_ITEM_CONTENTS_CONTAINER);
       const dataChannelItemType = $channelContentsContainer.attr(DATA_KEY_CHANNEL_ITEM_CONTENTS_CONTAINER_CHANNEL_TYPE);
@@ -40,6 +52,7 @@ export class DomChannelManipulator implements ChannelManipulator {
         index,
         name: channelName,
         channelItemType,
+        sectionKey,
       };
     });
 
@@ -132,6 +145,7 @@ export class DomChannelManipulator implements ChannelManipulator {
     const isBranchPoint = (other: GroupedChannelItemContext): boolean =>
       other.groupType !== ChannelItemContextGroupType.Alone &&
       other.prefix === context.prefix &&
+      (other.sectionKey ?? null) === (context.sectionKey ?? null) &&
       (!this.hasSubGroup(other) || other.subGroupType === ChannelItemContextGroupType.Parent);
     const hasLaterBranchPoint = contexts.slice(index + 1).some(isBranchPoint);
 
@@ -145,6 +159,7 @@ export class DomChannelManipulator implements ChannelManipulator {
           (other) =>
             other.groupType !== ChannelItemContextGroupType.Alone &&
             other.prefix === context.prefix &&
+            (other.sectionKey ?? null) === (context.sectionKey ?? null) &&
             (!this.hasSubGroup(other) || other.subGroupType === ChannelItemContextGroupType.Parent),
         ).length;
         if (branchPointCount === 1) {
