@@ -109,9 +109,29 @@ export class DomChannelManipulator implements ChannelManipulator {
     return { separator: '├', separatorPseudoClass: 'scg-ch-separator-pseudo-both' };
   }
 
+  // First-level separator for a row inside a second-level group.
+  // The first-level branch (horizontal arm) may only appear on the first row
+  // of a second-level group; on the remaining rows the first-level line is a
+  // plain continuation, otherwise its arm stretches into the second-level
+  // column on every row. On the very last row of the first-level group the
+  // continuation terminates (line from above only).
+  private firstLevelSeparatorFor(context: GroupedChannelItemContext): {
+    separator: string;
+    separatorPseudoClass: string;
+  } {
+    const hasSubGroup = context.subPrefix !== null && context.subGroupType !== ChannelItemContextGroupType.Alone;
+    if (!hasSubGroup || context.subGroupType === ChannelItemContextGroupType.Parent) {
+      return this.separatorFor(context.groupType);
+    }
+    if (context.groupType === ChannelItemContextGroupType.LastChild) {
+      return { separator: '│', separatorPseudoClass: 'scg-ch-separator-pseudo-top' };
+    }
+    return { separator: '│', separatorPseudoClass: 'scg-ch-separator-pseudo-both' };
+  }
+
   private applyGroupingToChannelName($channelName: JQuery<HTMLElement>, context: GroupedChannelItemContext): void {
     const isParent = context.groupType === ChannelItemContextGroupType.Parent;
-    const { separator, separatorPseudoClass } = this.separatorFor(context.groupType);
+    const { separator, separatorPseudoClass } = this.firstLevelSeparatorFor(context);
     const hasSubGroup = context.subPrefix !== null && context.subGroupType !== ChannelItemContextGroupType.Alone;
 
     // Display name: after the second separator when a second-level group
@@ -137,7 +157,7 @@ export class DomChannelManipulator implements ChannelManipulator {
       $channelName.find('.scg-ch-prefix').text(),
       $channelName
         .find('.scg-ch-separator')
-        .map((_, element) => $(element).text())
+        .map((_, element) => `${$(element).text()}:${$(element).attr('class') ?? ''}`)
         .get()
         .join(''),
       $channelName.find('.scg-ch-sub-prefix').text(),
@@ -145,7 +165,9 @@ export class DomChannelManipulator implements ChannelManipulator {
     ].join('|');
     const nextSignature = [
       context.prefix ?? '',
-      `${separator}${subSeparator}`,
+      hasSubGroup
+        ? `${separator}:scg scg-ch-separator ${separatorPseudoClass}${subSeparator}:scg scg-ch-separator ${subSeparatorPseudoClass}`
+        : `${separator}:scg scg-ch-separator ${separatorPseudoClass}`,
       hasSubGroup ? (context.subPrefix ?? '') : '',
       displayName,
     ].join('|');
