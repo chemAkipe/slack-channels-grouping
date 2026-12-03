@@ -22,17 +22,37 @@ export class DomChannelManipulator implements ChannelManipulator {
   public getChannelItemContexts(): ChannelItemContext[] {
     const $channelItems = $(SELECTOR_CHANNEL_LIST_ITEMS);
     const sectionIds = new Map<Element, string>();
+    let currentSectionKey: string | null = null;
+    let headingSectionCount = 0;
 
     const channelItemContexts = Array.from($channelItems).map((channelItemElement, index): ChannelItemContext => {
       // Identify the sidebar section this item belongs to, so grouping can
-      // stop at section boundaries.
-      const sectionElement = channelItemElement.closest(SELECTOR_CHANNEL_SECTION);
-      let sectionKey: string | null = null;
+      // stop at section boundaries. Current Slack renders sections as a
+      // tree: a level-1 heading item contains (or precedes) its channels,
+      // and there is no section container element, so detect the section
+      // from the heading items themselves.
+      let sectionKey: string | null;
+      const sectionElement =
+        channelItemElement.closest(SELECTOR_CHANNEL_SECTION) ??
+        channelItemElement.parentElement?.closest('[role="treeitem"]') ??
+        null;
       if (sectionElement !== null) {
         if (!sectionIds.has(sectionElement)) {
           sectionIds.set(sectionElement, `section-${sectionIds.size}`);
         }
         sectionKey = sectionIds.get(sectionElement) ?? null;
+        currentSectionKey = sectionKey;
+      } else {
+        // A heading row (level-1 treeitem, or a row without a channel name
+        // element) starts a new section for the items that follow it.
+        const isHeadingRow =
+          channelItemElement.getAttribute('aria-level') === '1' ||
+          $(channelItemElement).find(SELECTOR_CHANNEL_ITEM_NAME_SELECTOR).length === 0;
+        if (isHeadingRow) {
+          headingSectionCount += 1;
+          currentSectionKey = `section-heading-${headingSectionCount}`;
+        }
+        sectionKey = currentSectionKey;
       }
       const $channelName = $(channelItemElement).find(SELECTOR_CHANNEL_ITEM_NAME_SELECTOR);
       const $channelContentsContainer = $(channelItemElement).find(SELECTOR_CHANNEL_ITEM_CONTENTS_CONTAINER);
