@@ -124,7 +124,9 @@ export class DomChannelManipulator implements ChannelManipulator {
       return this.separatorFor(context.groupType);
     }
     if (context.groupType === ChannelItemContextGroupType.LastChild) {
-      return { separator: '│', separatorPseudoClass: 'scg-ch-separator-pseudo-top' };
+      // '│' is a full-height glyph, so clip its lower half; otherwise the
+      // line dangles below the last row of the group.
+      return { separator: '│', separatorPseudoClass: 'scg-ch-separator-pseudo-top scg-ch-separator-clip-bottom' };
     }
     return { separator: '│', separatorPseudoClass: 'scg-ch-separator-pseudo-both' };
   }
