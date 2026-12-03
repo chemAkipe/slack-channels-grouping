@@ -16,6 +16,10 @@ export interface ChannelItemContext {
 export interface GroupedChannelItemContext extends ChannelItemContext {
   prefix: string | null;
   groupType: ChannelItemContextGroupType;
+  // Second-level (sub) grouping. subPrefix is the second segment when the
+  // channel belongs to a second-level group, otherwise null.
+  subPrefix: string | null;
+  subGroupType: ChannelItemContextGroupType;
 }
 
 export interface ChannelManipulator {

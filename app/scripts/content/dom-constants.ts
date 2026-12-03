@@ -16,3 +16,4 @@ export const DATA_KEY_CHANNEL_ITEM_CONTENTS_CONTAINER_CHANNEL_TYPE = 'data-qa-ch
 export const DATA_KEY_RAW_CHANNEL_NAME = 'data-scg-raw-channel-name';
 export const DATA_KEY_CHANNEL_NAME = 'data-scg-channel-name';
 export const DATA_KEY_CHANNEL_PREFIX = 'scg-channel-prefix';
+export const DATA_KEY_CHANNEL_SUB_PREFIX = 'scg-channel-sub-prefix';

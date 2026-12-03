@@ -3,6 +3,7 @@ import {
   DATA_KEY_CHANNEL_ITEM_CONTENTS_CONTAINER_CHANNEL_TYPE,
   DATA_KEY_CHANNEL_NAME,
   DATA_KEY_CHANNEL_PREFIX,
+  DATA_KEY_CHANNEL_SUB_PREFIX,
   DATA_KEY_RAW_CHANNEL_NAME,
   SELECTOR_CHANNEL_ITEM_CONTENTS_CONTAINER,
   SELECTOR_CHANNEL_ITEM_NAME_SELECTOR,
@@ -52,6 +53,7 @@ export class DomChannelManipulator implements ChannelManipulator {
       const $channelName = $channelItems.eq(index).find(SELECTOR_CHANNEL_ITEM_NAME_SELECTOR);
       $channelName.data(DATA_KEY_CHANNEL_NAME, context.name);
       $channelName.data(DATA_KEY_CHANNEL_PREFIX, context.prefix);
+      $channelName.data(DATA_KEY_CHANNEL_SUB_PREFIX, context.subPrefix);
     });
   }
 
@@ -65,9 +67,6 @@ export class DomChannelManipulator implements ChannelManipulator {
         const $channelName = $(channelItem).find(SELECTOR_CHANNEL_ITEM_NAME_SELECTOR);
         const channelItemType = context.channelItemType;
         const prefix: string | null = context.prefix;
-        const isParent = context.groupType === ChannelItemContextGroupType.Parent;
-        const isLastChild = context.groupType === ChannelItemContextGroupType.LastChild;
-        let separator = '';
 
         // Skip direct message
         if (channelItemType === 'im') {
@@ -87,53 +86,96 @@ export class DomChannelManipulator implements ChannelManipulator {
         if (context.groupType === ChannelItemContextGroupType.Alone) {
           this.resetChannelName($channelName, context.name);
         } else {
-          let separatorPseudoClass: string;
-
-          if (isParent) {
-            separator = '┬';
-            separatorPseudoClass = 'scg-ch-separator-pseudo-bottom';
-          } else if (isLastChild) {
-            separator = '└';
-            separatorPseudoClass = 'scg-ch-separator-pseudo-top';
-          } else {
-            separator = '├';
-            separatorPseudoClass = 'scg-ch-separator-pseudo-both';
-          }
-
-          this.applyGroupingToChannelName($channelName, context, separator, separatorPseudoClass, isParent);
+          this.applyGroupingToChannelName($channelName, context);
         }
       });
     });
   }
 
   private resetChannelName($channelName: JQuery<HTMLElement>, originalName: string): void {
-    $channelName.removeClass('scg scg-ch-parent scg-ch-child').empty().text(originalName);
+    $channelName
+      .removeClass('scg scg-ch-parent scg-ch-child scg-ch-sub-parent scg-ch-sub-child')
+      .empty()
+      .text(originalName);
   }
 
-  private applyGroupingToChannelName(
-    $channelName: JQuery<HTMLElement>,
-    context: GroupedChannelItemContext,
-    separator: string,
-    separatorPseudoClass: string,
-    isParent: boolean,
-  ): void {
-    // Skip no changed
-    if (separator === $channelName.find('.scg-ch-separator').text()) {
+  private separatorFor(groupType: ChannelItemContextGroupType): { separator: string; separatorPseudoClass: string } {
+    if (groupType === ChannelItemContextGroupType.Parent) {
+      return { separator: '┬', separatorPseudoClass: 'scg-ch-separator-pseudo-bottom' };
+    }
+    if (groupType === ChannelItemContextGroupType.LastChild) {
+      return { separator: '└', separatorPseudoClass: 'scg-ch-separator-pseudo-top' };
+    }
+    return { separator: '├', separatorPseudoClass: 'scg-ch-separator-pseudo-both' };
+  }
+
+  private applyGroupingToChannelName($channelName: JQuery<HTMLElement>, context: GroupedChannelItemContext): void {
+    const isParent = context.groupType === ChannelItemContextGroupType.Parent;
+    const { separator, separatorPseudoClass } = this.separatorFor(context.groupType);
+    const hasSubGroup = context.subPrefix !== null && context.subGroupType !== ChannelItemContextGroupType.Alone;
+
+    // Display name: after the second separator when a second-level group
+    // applies, otherwise after the first separator (existing behaviour).
+    const displayName = hasSubGroup
+      ? context.name.replace(/^[^_-]+[-_][^_-]+[-_](.*)$/, '$1')
+      : context.name.replace(/(^.+?)[-_](.*)/, '$2');
+
+    let subSeparator = '';
+    let subSeparatorPseudoClass = '';
+    let isSubParent = false;
+    if (hasSubGroup) {
+      const sub = this.separatorFor(context.subGroupType);
+      subSeparator = sub.separator;
+      subSeparatorPseudoClass = sub.separatorPseudoClass;
+      isSubParent = context.subGroupType === ChannelItemContextGroupType.Parent;
+    }
+
+    // Skip no changed: compare the full rendered signature (both separator
+    // characters, both prefixes and the display name), so a change in the
+    // second-level grouping alone also triggers a redraw.
+    const existingSignature = [
+      $channelName.find('.scg-ch-prefix').text(),
+      $channelName
+        .find('.scg-ch-separator')
+        .map((_, element) => $(element).text())
+        .get()
+        .join(''),
+      $channelName.find('.scg-ch-sub-prefix').text(),
+      $channelName.find('.scg-ch-name').text(),
+    ].join('|');
+    const nextSignature = [
+      context.prefix ?? '',
+      `${separator}${subSeparator}`,
+      hasSubGroup ? (context.subPrefix ?? '') : '',
+      displayName,
+    ].join('|');
+    if (nextSignature === existingSignature && $channelName.find('span.scg').length > 0) {
       return;
     }
 
+    const spans: JQuery<HTMLElement>[] = [
+      $('<span>')
+        .addClass('scg scg-ch-prefix')
+        .text(context.prefix ?? ''),
+      $('<span>').addClass(`scg scg-ch-separator ${separatorPseudoClass}`).text(separator),
+    ];
+
+    if (hasSubGroup) {
+      spans.push(
+        $('<span>')
+          .addClass('scg scg-ch-sub-prefix')
+          .text(context.subPrefix ?? ''),
+        $('<span>').addClass(`scg scg-ch-separator ${subSeparatorPseudoClass}`).text(subSeparator),
+      );
+    }
+
+    spans.push($('<span>').addClass('scg scg-ch-name').text(displayName));
+
     $channelName
-      .removeClass('scg scg-ch-parent scg-ch-child')
+      .removeClass('scg scg-ch-parent scg-ch-child scg-ch-sub-parent scg-ch-sub-child')
       .addClass(isParent ? 'scg scg-ch-parent' : 'scg scg-ch-child')
+      .addClass(hasSubGroup ? (isSubParent ? 'scg scg-ch-sub-parent' : 'scg scg-ch-sub-child') : '')
       .empty()
-      .append([
-        $('<span>')
-          .addClass('scg scg-ch-prefix')
-          .text(context.prefix ?? ''),
-        $('<span>').addClass(`scg scg-ch-separator ${separatorPseudoClass}`).text(separator),
-        $('<span>')
-          .addClass('scg scg-ch-name')
-          .text(context.name.replace(/(^.+?)[-_](.*)/, '$2')),
-      ]);
+      .append(spans);
   }
 }

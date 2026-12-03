@@ -6,6 +6,14 @@
   opacity: 0;
 }
 
+.scg-ch-sub-prefix {
+  font-weight: normal;
+}
+
+.scg-ch-sub-child .scg-ch-sub-prefix {
+  opacity: 0;
+}
+
 .scg-ch-separator {
   margin: 0 .2em 0 .1em;
   font-weight: 400;

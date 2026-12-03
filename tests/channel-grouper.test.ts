@@ -282,3 +282,143 @@ describe('ChannelGrouper test with multiple scenarios', () => {
     });
   });
 });
+
+describe('ChannelGrouper two-level grouping', () => {
+  const { Parent, Child, LastChild, Alone } = ChannelItemContextGroupType;
+  const testCases: {
+    name: string;
+    channels: ChannelItemContext[];
+    expected: Partial<GroupedChannelItemContext>[];
+  }[] = [
+    {
+      name: 'should group two levels (proj-a-* / proj-b-*)',
+      channels: [
+        { index: 0, name: 'proj-a-frontend', channelItemType: 'channel' },
+        { index: 1, name: 'proj-a-backend', channelItemType: 'channel' },
+        { index: 2, name: 'proj-b-api', channelItemType: 'channel' },
+        { index: 3, name: 'proj-b-web', channelItemType: 'channel' },
+      ],
+      expected: [
+        { prefix: 'proj', groupType: Parent, subPrefix: 'a', subGroupType: Parent },
+        { prefix: 'proj', groupType: Child, subPrefix: 'a', subGroupType: LastChild },
+        { prefix: 'proj', groupType: Child, subPrefix: 'b', subGroupType: Parent },
+        { prefix: 'proj', groupType: LastChild, subPrefix: 'b', subGroupType: LastChild },
+      ],
+    },
+    {
+      name: 'should not form a second-level group for a single second segment',
+      channels: [
+        { index: 0, name: 'proj-a-1', channelItemType: 'channel' },
+        { index: 1, name: 'proj-a-2', channelItemType: 'channel' },
+        { index: 2, name: 'proj-solo-x', channelItemType: 'channel' },
+      ],
+      expected: [
+        { prefix: 'proj', groupType: Parent, subPrefix: 'a', subGroupType: Parent },
+        { prefix: 'proj', groupType: Child, subPrefix: 'a', subGroupType: LastChild },
+        { prefix: 'proj', groupType: LastChild, subPrefix: null, subGroupType: Alone },
+      ],
+    },
+    {
+      name: 'should keep names with a single separator at the first level only',
+      channels: [
+        { index: 0, name: 'proj-a-1', channelItemType: 'channel' },
+        { index: 1, name: 'proj-a-2', channelItemType: 'channel' },
+        { index: 2, name: 'proj-general', channelItemType: 'channel' },
+      ],
+      expected: [
+        { prefix: 'proj', groupType: Parent, subPrefix: 'a', subGroupType: Parent },
+        { prefix: 'proj', groupType: Child, subPrefix: 'a', subGroupType: LastChild },
+        { prefix: 'proj', groupType: LastChild, subPrefix: null, subGroupType: Alone },
+      ],
+    },
+    {
+      name: 'should treat proj-a as the root of the proj-a-* second-level group',
+      channels: [
+        { index: 0, name: 'proj-a', channelItemType: 'channel' },
+        { index: 1, name: 'proj-a-frontend', channelItemType: 'channel' },
+        { index: 2, name: 'proj-a-backend', channelItemType: 'channel' },
+      ],
+      expected: [
+        { name: 'proj-a-/', prefix: 'proj', groupType: Parent, subPrefix: 'a', subGroupType: Parent },
+        { prefix: 'proj', groupType: Child, subPrefix: 'a', subGroupType: Child },
+        { prefix: 'proj', groupType: LastChild, subPrefix: 'a', subGroupType: LastChild },
+      ],
+    },
+    {
+      name: 'should keep the first-level root behaviour (dev -> dev-/)',
+      channels: [
+        { index: 0, name: 'dev', channelItemType: 'channel' },
+        { index: 1, name: 'dev-a-x', channelItemType: 'channel' },
+        { index: 2, name: 'dev-a-y', channelItemType: 'channel' },
+      ],
+      expected: [
+        { name: 'dev-/', prefix: 'dev', groupType: Parent, subPrefix: null, subGroupType: Alone },
+        { prefix: 'dev', groupType: Child, subPrefix: 'a', subGroupType: Parent },
+        { prefix: 'dev', groupType: LastChild, subPrefix: 'a', subGroupType: LastChild },
+      ],
+    },
+    {
+      name: 'should group two levels with underscore separators',
+      channels: [
+        { index: 0, name: 'proj_a_frontend', channelItemType: 'channel' },
+        { index: 1, name: 'proj_a_backend', channelItemType: 'channel' },
+        { index: 2, name: 'proj_b_api', channelItemType: 'channel' },
+        { index: 3, name: 'proj_b_web', channelItemType: 'channel' },
+      ],
+      expected: [
+        { prefix: 'proj', groupType: Parent, subPrefix: 'a', subGroupType: Parent },
+        { prefix: 'proj', groupType: Child, subPrefix: 'a', subGroupType: LastChild },
+        { prefix: 'proj', groupType: Child, subPrefix: 'b', subGroupType: Parent },
+        { prefix: 'proj', groupType: LastChild, subPrefix: 'b', subGroupType: LastChild },
+      ],
+    },
+    {
+      name: 'should group two levels with mixed - and _ separators',
+      channels: [
+        { index: 0, name: 'proj-a_frontend', channelItemType: 'channel' },
+        { index: 1, name: 'proj-a_backend', channelItemType: 'channel' },
+      ],
+      expected: [
+        { prefix: 'proj', groupType: Parent, subPrefix: 'a', subGroupType: Parent },
+        { prefix: 'proj', groupType: LastChild, subPrefix: 'a', subGroupType: LastChild },
+      ],
+    },
+    {
+      name: 'should not form second-level groups when the first level is Alone',
+      channels: [
+        { index: 0, name: 'proj-a-1', channelItemType: 'channel' },
+        { index: 1, name: 'other-a-1', channelItemType: 'channel' },
+        { index: 2, name: 'other-a-2', channelItemType: 'channel' },
+      ],
+      expected: [
+        { prefix: 'proj', groupType: Alone, subPrefix: null, subGroupType: Alone },
+        { prefix: 'other', groupType: Parent, subPrefix: 'a', subGroupType: Parent },
+        { prefix: 'other', groupType: LastChild, subPrefix: 'a', subGroupType: LastChild },
+      ],
+    },
+  ];
+
+  testCases.forEach(({ name, channels, expected }) => {
+    it(name, () => {
+      const mockManipulator = new MockChannelManipulator();
+      const channelGrouper = new ChannelGrouper(mockManipulator);
+
+      mockManipulator.setChannels(channels);
+      const result = channelGrouper.grouping();
+
+      expect(result).not.toBeNull();
+      if (result) {
+        expect(result.length).toBe(expected.length);
+        result.forEach((channel, index) => {
+          if (expected[index].name !== undefined) {
+            expect(channel.name).toBe(expected[index].name);
+          }
+          expect(channel.prefix).toBe(expected[index].prefix);
+          expect(channel.groupType).toBe(expected[index].groupType);
+          expect(channel.subPrefix).toBe(expected[index].subPrefix);
+          expect(channel.subGroupType).toBe(expected[index].subGroupType);
+        });
+      }
+    });
+  });
+});
