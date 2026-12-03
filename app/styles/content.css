@@ -47,5 +47,8 @@
 .scg-ch-separator.scg-ch-separator-hidden {
   visibility: hidden;
 }
+.scg-ch-separator.scg-ch-separator-pseudo-none:before {
+  content: none;
+}
 
 .scg-ch-name {}

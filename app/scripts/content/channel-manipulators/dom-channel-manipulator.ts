@@ -137,6 +137,19 @@ export class DomChannelManipulator implements ChannelManipulator {
 
     if (context.subGroupType === ChannelItemContextGroupType.Parent) {
       if (context.groupType === ChannelItemContextGroupType.Parent) {
+        // When this head is the only branch point of the first-level group
+        // (a single second-level group and nothing else), the first-level
+        // line has nothing to connect to: draw a plain horizontal bar
+        // instead of '┬', with no vertical overlay.
+        const branchPointCount = contexts.filter(
+          (other) =>
+            other.groupType !== ChannelItemContextGroupType.Alone &&
+            other.prefix === context.prefix &&
+            (!this.hasSubGroup(other) || other.subGroupType === ChannelItemContextGroupType.Parent),
+        ).length;
+        if (branchPointCount === 1) {
+          return { separator: '─', separatorPseudoClass: 'scg-ch-separator-pseudo-none' };
+        }
         return this.separatorFor(ChannelItemContextGroupType.Parent);
       }
       return hasLaterBranchPoint
