@@ -86,7 +86,7 @@ export class DomChannelManipulator implements ChannelManipulator {
         if (context.groupType === ChannelItemContextGroupType.Alone) {
           this.resetChannelName($channelName, context.name);
         } else {
-          this.applyGroupingToChannelName($channelName, context);
+          this.applyGroupingToChannelName($channelName, context, this.firstLevelSeparatorFor(channelItemContexts, index));
         }
       });
     });
@@ -109,32 +109,55 @@ export class DomChannelManipulator implements ChannelManipulator {
     return { separator: '├', separatorPseudoClass: 'scg-ch-separator-pseudo-both' };
   }
 
-  // First-level separator for a row inside a second-level group.
-  // The first-level branch (horizontal arm) may only appear on the first row
-  // of a second-level group; on the remaining rows the first-level line is a
-  // plain continuation, otherwise its arm stretches into the second-level
-  // column on every row. On the very last row of the first-level group the
-  // continuation terminates (line from above only).
-  private firstLevelSeparatorFor(context: GroupedChannelItemContext): {
-    separator: string;
-    separatorPseudoClass: string;
-  } {
-    const hasSubGroup = context.subPrefix !== null && context.subGroupType !== ChannelItemContextGroupType.Alone;
-    if (!hasSubGroup || context.subGroupType === ChannelItemContextGroupType.Parent) {
-      return this.separatorFor(context.groupType);
-    }
-    if (context.groupType === ChannelItemContextGroupType.LastChild) {
-      // '│' is a full-height glyph, so clip its lower half; otherwise the
-      // line dangles below the last row of the group.
-      return { separator: '│', separatorPseudoClass: 'scg-ch-separator-pseudo-top scg-ch-separator-clip-bottom' };
-    }
-    return { separator: '│', separatorPseudoClass: 'scg-ch-separator-pseudo-both' };
+  private hasSubGroup(context: GroupedChannelItemContext): boolean {
+    return context.subPrefix !== null && context.subGroupType !== ChannelItemContextGroupType.Alone;
   }
 
-  private applyGroupingToChannelName($channelName: JQuery<HTMLElement>, context: GroupedChannelItemContext): void {
+  // First-level separator.
+  // Once a row is inside a second-level group, the first-level line only
+  // connects the first-level branch points (second-level group heads and
+  // plain first-level members); it is not extended through the remaining
+  // rows of a second-level group. On those rows the first-level column is
+  // a plain continuation only while a later branch point still follows,
+  // and blank (hidden, width preserved) after the last branch point.
+  private firstLevelSeparatorFor(
+    contexts: GroupedChannelItemContext[],
+    index: number,
+  ): { separator: string; separatorPseudoClass: string } {
+    const context = contexts[index];
+    if (!this.hasSubGroup(context)) {
+      return this.separatorFor(context.groupType);
+    }
+
+    const isBranchPoint = (other: GroupedChannelItemContext): boolean =>
+      other.groupType !== ChannelItemContextGroupType.Alone &&
+      other.prefix === context.prefix &&
+      (!this.hasSubGroup(other) || other.subGroupType === ChannelItemContextGroupType.Parent);
+    const hasLaterBranchPoint = contexts.slice(index + 1).some(isBranchPoint);
+
+    if (context.subGroupType === ChannelItemContextGroupType.Parent) {
+      if (context.groupType === ChannelItemContextGroupType.Parent) {
+        return this.separatorFor(ChannelItemContextGroupType.Parent);
+      }
+      return hasLaterBranchPoint
+        ? this.separatorFor(ChannelItemContextGroupType.Child)
+        : this.separatorFor(ChannelItemContextGroupType.LastChild);
+    }
+
+    if (hasLaterBranchPoint) {
+      return { separator: '│', separatorPseudoClass: 'scg-ch-separator-pseudo-both' };
+    }
+    return { separator: '│', separatorPseudoClass: 'scg-ch-separator-hidden' };
+  }
+
+  private applyGroupingToChannelName(
+    $channelName: JQuery<HTMLElement>,
+    context: GroupedChannelItemContext,
+    firstLevelSeparator: { separator: string; separatorPseudoClass: string },
+  ): void {
     const isParent = context.groupType === ChannelItemContextGroupType.Parent;
-    const { separator, separatorPseudoClass } = this.firstLevelSeparatorFor(context);
-    const hasSubGroup = context.subPrefix !== null && context.subGroupType !== ChannelItemContextGroupType.Alone;
+    const { separator, separatorPseudoClass } = firstLevelSeparator;
+    const hasSubGroup = this.hasSubGroup(context);
 
     // Display name: after the second separator when a second-level group
     // applies, otherwise after the first separator (existing behaviour).

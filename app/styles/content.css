@@ -44,8 +44,8 @@
   top: 0;
   transform: scale(1.0, 1.5);
 }
-.scg-ch-separator.scg-ch-separator-clip-bottom {
-  clip-path: inset(0 0 50% 0);
+.scg-ch-separator.scg-ch-separator-hidden {
+  visibility: hidden;
 }
 
 .scg-ch-name {}
